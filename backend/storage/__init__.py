@@ -1,0 +1,1 @@
+"""Storage interfaces and implementations: in-memory (mock) and self-hosted (MinIO, PostgreSQL)."""

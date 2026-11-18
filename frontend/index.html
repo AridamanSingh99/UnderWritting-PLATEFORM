@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Underwriting Review · Proof of Concept</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">UW</span>
+        <div>
+          <p class="brand-title">Underwriting Review</p>
+          <p class="brand-sub">Agentic analysis · proof of concept</p>
+        </div>
+      </div>
+      <nav class="nav" aria-label="Primary">
+        <a href="#/new" data-nav="new">New application</a>
+        <a href="#/assessments" data-nav="assessments">Assessments</a>
+        <a href="#/knowledge" data-nav="knowledge">Knowledge files</a>
+      </nav>
+      <div class="identity" id="identity"></div>
+    </header>
+
+    <div id="mock-banner" class="banner" hidden>
+      <strong>MOCK DATA.</strong>
+      Outputs are synthetic and labelled for development. They are not real underwriting findings and have not been validated by qualified professionals.
+    </div>
+
+    <main id="view" class="view">
+      <p class="loading">Loading…</p>
+    </main>
+
+    <footer class="colophon">
+      Every underwriting decision is made by a human reviewer
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,1 @@
+"""Browser tests. They drive the real frontend in headless Chromium against a live local server."""

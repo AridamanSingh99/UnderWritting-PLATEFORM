@@ -1,0 +1,11 @@
+{
+  "synthetic": true,
+  "notice": "Fictional applicant for development and demonstration only.",
+  "applicant_name": "Synthetic Applicant A",
+  "product": "Example small-business property policy",
+  "annual_revenue_gbp": 420000,
+  "years_trading": 6,
+  "premises_type": "light industrial unit",
+  "claims_last_five_years": 1,
+  "declared_documents": ["application_form", "financial_summary"]
+}

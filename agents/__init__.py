@@ -1,0 +1,1 @@
+"""Agent modules. Persons 1 and 2 replace these placeholders. Mock mode never imports them."""

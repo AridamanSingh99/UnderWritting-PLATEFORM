@@ -1,0 +1,17 @@
+﻿__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+.pytest_cache/
+.env
+.env.*
+!.env.example
+dist/
+build/
+target/
+*.log
+
+.coverage
+htmlcov/
+

@@ -1,0 +1,1 @@
+"""Automated tests. All run in mock mode and need no external service."""
