@@ -69,7 +69,12 @@ class AssessmentService:
 
     # ---- intake ------------------------------------------------------------------------------
 
-    def submit(self, files: list[ValidatedFile], reviewer_id: str) -> AssessmentRecord:
+    def submit(
+    self,
+    files: list[ValidatedFile],
+    reviewer_id: str,
+    application_fields: dict[str, str] | None = None,
+) -> AssessmentRecord:
         assessment_id = _new_id("asm")
         now = utcnow()
         stored: list[DocumentRef] = []
@@ -97,12 +102,13 @@ class AssessmentService:
                     )
                 )
             record = AssessmentRecord(
-                assessment_id=assessment_id,
-                status=AssessmentStatus.UPLOADED,
-                data_origin=self._settings.data_origin,
-                created_at=now,
-                updated_at=now,
-                documents=stored,
+            assessment_id=assessment_id,
+            status=AssessmentStatus.UPLOADED,
+            data_origin=self._settings.data_origin,
+            application_fields=application_fields or {},
+            created_at=now,
+            updated_at=now,
+            documents=stored,
             )
             self._repository.create(record)
         except Exception:
@@ -192,12 +198,13 @@ class AssessmentService:
         self._audit(assessment_id, AuditEventType.PROCESSING_STARTED, actor="system")
 
         context = WorkflowContext(
-            assessment_id=assessment_id,
-            correlation_id=_new_id("corr"),
-            data_origin=record.data_origin,
-            documents=record.documents,
-            timeout_seconds=self._settings.agent_timeout_seconds,
-        )
+        assessment_id=assessment_id,
+        correlation_id=_new_id("corr"),
+        data_origin=record.data_origin,
+        documents=record.documents,
+        application_fields=record.application_fields,
+        timeout_seconds=self._settings.agent_timeout_seconds,
+)
         try:
             raw_output = asyncio.run(self._run_gateway(context))
         except (TimeoutError, asyncio.TimeoutError):
