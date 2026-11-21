@@ -103,13 +103,16 @@ def test_unmatched_citation_is_removed_and_reported_not_presented_as_evidence():
     assert any(issue["source"] == "citation_check" for issue in report["unresolved_issues"])
 
 
-def test_unintegrated_coordinator_reports_agent_unavailable_without_inventing_results():
+def test_coordinator_mode_without_person2_engine_never_reports_review_ready():
+    """With the real coordinator but no Person 2 engine on this machine, the run must not
+    look complete. Failed or partial steps must be reported, never hidden."""
     client, _ = make_client(make_settings(agent_backend=AgentBackend.COORDINATOR))
     assessment_id = upload(client).json()["assessment_id"]
     body = client.get(f"/assessments/{assessment_id}", headers=REVIEWER_HEADERS).json()
-    assert body["status"] == "failed"
-    assert body["failure_code"] == "AGENT_UNAVAILABLE"
-    assert body["report_available"] is False
+
+    assert body["status"] in {"failed", "partial_review_ready"}
+    assert body["status"] != "review_ready"
+    assert body["agent_statuses"]["risk"] in {"failed", "partial"}
 
 
 class FailReportStore(InMemoryDocumentStore):
