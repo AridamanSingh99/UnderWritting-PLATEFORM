@@ -1,8 +1,8 @@
-"""Application upload endpoint: validates files, stores them, creates an assessment, and starts the first run."""
+"""Application upload endpoint: validates files and applicant details, stores them, starts the first run."""
 
 import asyncio
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Request, UploadFile
 
 from backend.core.errors import ValidationFailed
 from backend.core.identity import Reviewer
@@ -19,13 +19,19 @@ router = APIRouter(prefix="/applications", tags=["applications"])
     "/upload",
     status_code=202,
     response_model=UploadResponse,
-    summary="Upload an application and optional supporting documents",
+    summary="Upload an application, applicant details, and optional supporting documents",
 )
 async def upload_application(
     request: Request,
     background: BackgroundTasks,
     application: UploadFile = File(..., description="The application document (.pdf, .txt, or .json)."),
     supporting: list[UploadFile] | None = File(default=None, description="Optional supporting documents."),
+    policy_start_date: str | None = Form(default=None),
+    treatment_date: str | None = Form(default=None),
+    continuous_coverage_months: str | None = Form(default=None),
+    is_accident: str | None = Form(default=None),
+    hospitalization_days: str | None = Form(default=None),
+    recovery_benefit_opted: str | None = Form(default=None),
     reviewer: Reviewer = Depends(get_reviewer),
 ) -> UploadResponse:
     container = get_container(request)
@@ -37,13 +43,26 @@ async def upload_application(
             code="TOO_MANY_DOCUMENTS",
         )
 
+    # Keep only the applicant fields that were filled in, so the agents see the same keys the form sends.
+    submitted = {
+        "policy_start_date": policy_start_date,
+        "treatment_date": treatment_date,
+        "continuous_coverage_months": continuous_coverage_months,
+        "is_accident": is_accident,
+        "hospitalization_days": hospitalization_days,
+        "recovery_benefit_opted": recovery_benefit_opted,
+    }
+    application_fields = {key: value.strip() for key, value in submitted.items() if value and value.strip()}
+
     pairs = [(DocumentRole.APPLICATION, application)] + [(DocumentRole.SUPPORTING, item) for item in supporting_files]
     validated = []
     for role, upload in pairs:
         data = await read_limited(upload, settings.max_upload_bytes)
         validated.append(validate_upload(role=role, raw_filename=upload.filename, data=data))
 
-    record = await asyncio.to_thread(container.assessments.submit, validated, reviewer.reviewer_id)
+    record = await asyncio.to_thread(
+        container.assessments.submit, validated, reviewer.reviewer_id, application_fields
+    )
     background.add_task(container.assessments.process, record.assessment_id)
     return UploadResponse(
         assessment_id=record.assessment_id,

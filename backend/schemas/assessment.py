@@ -68,6 +68,7 @@ class AssessmentRecord(StrictModel):
     assessment_id: str = Field(min_length=1, max_length=64)
     status: AssessmentStatus
     data_origin: DataOrigin
+    application_fields: dict[str, str] = Field(default_factory=dict)
     created_at: datetime
     updated_at: datetime
     documents: list[DocumentRef] = Field(default_factory=list)

@@ -27,6 +27,16 @@ def _free_port() -> int:
         return sock.getsockname()[1]
 
 
+def fill_applicant_details(page):
+    """Fill the six applicant fields the upload form requires."""
+    page.locator("#policy-start-date").fill("2026-01-01")
+    page.locator("#treatment-date").fill("2026-11-22")
+    page.locator("#coverage-months").fill("5")
+    page.locator("#is-accident").select_option("false")
+    page.locator("#hospitalization-days").fill("9")
+    page.locator("#recovery-benefit").select_option("true")
+
+
 @pytest.fixture(scope="module")
 def server():
     port = _free_port()
@@ -81,6 +91,7 @@ def test_mock_banner_is_visible(page):
 def test_upload_then_review_then_record_decision(page, server):
     page.goto(f"{server}/#/new")
     page.set_input_files("#application", str(SAMPLE_APP))
+    fill_applicant_details(page)
     page.set_input_files("#supporting", str(SAMPLE_NOTE))
     page.get_by_role("button", name="Submit for analysis").click()
 
@@ -100,6 +111,7 @@ def test_upload_then_review_then_record_decision(page, server):
 def test_run_again_creates_a_second_report_version(page, server):
     page.goto(f"{server}/#/new")
     page.set_input_files("#application", str(SAMPLE_APP))
+    fill_applicant_details(page)
     page.get_by_role("button", name="Submit for analysis").click()
     expect(page.get_by_role("heading", name="Summary and findings")).to_be_visible(timeout=20000)
 
@@ -122,6 +134,7 @@ def test_knowledge_page_registers_an_approved_file(page, server):
 def test_history_page_lists_assessments(page, server):
     page.goto(f"{server}/#/new")
     page.set_input_files("#application", str(SAMPLE_APP))
+    fill_applicant_details(page)
     page.get_by_role("button", name="Submit for analysis").click()
     expect(page.get_by_role("heading", name="Summary and findings")).to_be_visible(timeout=20000)
 

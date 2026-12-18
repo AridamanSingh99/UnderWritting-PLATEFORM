@@ -4,6 +4,7 @@
  * Sign-in: dev headers locally, or Keycloak (OpenID Connect, Authorization Code with PKCE).
  * Mock data is labelled wherever it appears.
  */
+
 (() => {
   "use strict";
 
@@ -142,18 +143,21 @@
     } else if (options.form) {
       body = options.form;
     }
+
     let response;
     try {
       response = await fetch(path, { method: options.method || "GET", headers, body });
     } catch (_error) {
       throw new ApiError(0, "NETWORK", "The backend could not be reached. Check that the server is running.");
     }
+
     if (response.status === 401 && state.mode === "keycloak") {
       // Session expired or revoked: drop the token and let the next load start a fresh sign-in.
       sessionStorage.removeItem("uw.token");
       location.reload();
       throw new ApiError(401, "UNAUTHENTICATED", "Your session has expired. Signing you in again.");
     }
+
     const text = await response.text();
     let data = null;
     if (text) {
@@ -254,20 +258,23 @@
           h("button", { class: "btn", type: "button", onclick: () => signOut(state.config.keycloak) }, "Sign out")));
       return;
     }
+
     const idInput = h("input", { type: "text", maxlength: "64", placeholder: "e.g. uw-001", autocomplete: "off", value: state.reviewerId, "aria-label": "Reviewer ID" });
     const roleSelect = h("select", { "aria-label": "Reviewer role" },
       h("option", { value: "underwriter", selected: state.role === "underwriter" }, "Underwriter"),
       h("option", { value: "viewer", selected: state.role === "viewer" }, "Viewer"));
-    idInput.addEventListener("change", () => {
+
+    // Save as the user types or chooses. Do not re-render the page here,
+    // because that would clear the upload form.
+    idInput.addEventListener("input", () => {
       state.reviewerId = idInput.value.trim();
       sessionStorage.setItem("uw.reviewerId", state.reviewerId);
-      route();
     });
     roleSelect.addEventListener("change", () => {
       state.role = roleSelect.value;
       sessionStorage.setItem("uw.role", state.role);
-      route();
     });
+
     identity.append(h("div", { class: "identity-dev" },
       h("label", {}, "Reviewer ID", idInput),
       h("label", {}, "Role", roleSelect)));
@@ -302,22 +309,93 @@
   // ---------- Upload page ----------
   function showUpload() {
     const feedback = h("div", { class: "feedback", role: "status" });
-    const applicationInput = h("input", { type: "file", id: "application", name: "application", accept: ".pdf,.txt,.json", required: true });
-    const supportingInput = h("input", { type: "file", id: "supporting", name: "supporting", accept: ".pdf,.txt,.json", multiple: true });
+
+    const applicationInput = h("input", {
+      type: "file", id: "application", name: "application",
+      accept: ".pdf,.txt,.json", required: true,
+    });
+
+    const supportingInput = h("input", {
+      type: "file", id: "supporting", name: "supporting",
+      accept: ".pdf,.txt,.json", multiple: true,
+    });
+
+    const policyStartDate = h("input", { type: "date", id: "policy-start-date", required: true });
+    const treatmentDate = h("input", { type: "date", id: "treatment-date", required: true });
+
+    const coverageMonths = h("input", {
+      type: "number", id: "coverage-months",
+      min: "0", step: "any", required: true,
+      placeholder: "e.g. 12",
+    });
+
+    const accidentSelect = h("select", { id: "is-accident", required: true },
+      h("option", { value: "", selected: true, disabled: true }, "Select an option"),
+      h("option", { value: "true" }, "Yes"),
+      h("option", { value: "false" }, "No"));
+
+    const hospitalizationDays = h("input", {
+      type: "number", id: "hospitalization-days",
+      min: "0", step: "1", required: true,
+      placeholder: "e.g. 5",
+    });
+
+    const recoverySelect = h("select", { id: "recovery-benefit", required: true },
+      h("option", { value: "", selected: true, disabled: true }, "Select an option"),
+      h("option", { value: "true" }, "Yes"),
+      h("option", { value: "false" }, "No"));
+
     const submit = h("button", { type: "submit", class: "btn primary" }, "Submit for analysis");
 
     async function onSubmit(event) {
       event.preventDefault();
       feedback.replaceChildren();
+
       const file = applicationInput.files[0];
-      if (!file) return showFeedback(feedback, "error", "Choose an application file first.");
+      if (!file) {
+        return showFeedback(feedback, "error", "Choose an application file first.");
+      }
+
+      if (
+        !policyStartDate.value ||
+        !treatmentDate.value ||
+        coverageMonths.value === "" ||
+        accidentSelect.value === "" ||
+        hospitalizationDays.value === "" ||
+        recoverySelect.value === ""
+      ) {
+        return showFeedback(feedback, "error", "Please complete all six applicant fields.");
+      }
+
+      if (
+        Number(coverageMonths.value) < 0 ||
+        !Number.isFinite(Number(coverageMonths.value)) ||
+        !Number.isInteger(Number(hospitalizationDays.value)) ||
+        Number(hospitalizationDays.value) < 0
+      ) {
+        return showFeedback(feedback, "error", "Enter valid coverage months and hospitalization days.");
+      }
+
       const formData = new FormData();
       formData.append("application", file);
-      for (const item of supportingInput.files) formData.append("supporting", item);
+      for (const item of supportingInput.files) {
+        formData.append("supporting", item);
+      }
+      formData.append("policy_start_date", policyStartDate.value);
+      formData.append("treatment_date", treatmentDate.value);
+      formData.append("continuous_coverage_months", coverageMonths.value);
+      formData.append("is_accident", accidentSelect.value);
+      formData.append("hospitalization_days", hospitalizationDays.value);
+      formData.append("recovery_benefit_opted", recoverySelect.value);
+
       submit.disabled = true;
-      showFeedback(feedback, "info", "Uploading and creating the assessment…");
+      showFeedback(feedback, "info", "Uploading and creating the assessment...");
+
       try {
-        const created = await api("/applications/upload", { method: "POST", form: formData });
+        const created = await api("/applications/upload", {
+          method: "POST",
+          form: formData,
+        });
         location.hash = `#/assessments/${encodeURIComponent(created.assessment_id)}`;
       } catch (error) {
         showFeedback(feedback, "error", error.message);
@@ -327,19 +405,58 @@
 
     setView(
       h("header", { class: "page-head" },
-        h("p", { class: "eyebrow" }, "Step 1 of 2"),
+        h("p", { class: "eyebrow" }, "Underwriting workspace"),
         h("h1", {}, "New application"),
-        h("p", { class: "lede" }, "Upload an application and any supporting documents. The agents will gather evidence, check risk and compliance, and draft a report for a human underwriter to review.")),
-      notice("warn", "Synthetic or approved data only", "Do not upload real customer or policyholder information unless it has been authorised for this environment."),
+        h("p", { class: "lede" },
+          "Upload an application, enter applicant details, and generate an AI-assisted underwriting assessment for human review.")),
+
+      notice(
+        "warn",
+        "Synthetic or approved data only",
+        "Do not upload real customer or policyholder information unless authorised for this environment."
+      ),
+
       h("form", { class: "panel", onsubmit: onSubmit, novalidate: true },
+        h("h2", {}, "Applicant information"),
+
+        h("div", { class: "field" },
+          h("label", { for: "policy-start-date" }, "Policy start date"),
+          policyStartDate),
+
+        h("div", { class: "field" },
+          h("label", { for: "treatment-date" }, "Treatment date"),
+          treatmentDate),
+
+        h("div", { class: "field" },
+          h("label", { for: "coverage-months" }, "Continuous coverage (months)"),
+          coverageMonths),
+
+        h("div", { class: "field" },
+          h("label", { for: "is-accident" }, "Is this an accident case?"),
+          accidentSelect),
+
+        h("div", { class: "field" },
+          h("label", { for: "hospitalization-days" }, "Hospitalization days"),
+          hospitalizationDays),
+
+        h("div", { class: "field" },
+          h("label", { for: "recovery-benefit" }, "Recovery benefit opted?"),
+          recoverySelect),
+
+        h("hr", {}),
+
+        h("h2", {}, "Documents"),
+
         h("div", { class: "field" },
           h("label", { for: "application" }, "Application document"),
           applicationInput,
           h("p", { class: "hint" }, "Required. PDF, TXT, or JSON. Up to 10 MB.")),
+
         h("div", { class: "field" },
           h("label", { for: "supporting" }, "Supporting documents"),
           supportingInput,
-          h("p", { class: "hint" }, "Optional. Up to 5 files, each PDF, TXT, or JSON.")),
+          h("p", { class: "hint" }, "Optional. Up to 5 files.")),
+
         feedback,
         h("div", {}, submit)));
   }
@@ -380,12 +497,14 @@
     setView(
       h("header", { class: "page-head" }, h("p", { class: "eyebrow" }, "Retrieval sources"), h("h1", {}, "Approved knowledge files")),
       loading("Loading knowledge files…"));
+
     let files = [];
     try {
       files = (await api("/knowledge/files")).items;
     } catch (error) {
       return setView(notice("error", "Could not load knowledge files.", error.message));
     }
+
     const rows = files.map((file) =>
       h("tr", {},
         h("td", {}, file.original_filename),
@@ -395,6 +514,7 @@
         h("td", {}, formatBytes(file.size_bytes)),
         h("td", {}, h("span", { class: "mono" }, `${file.sha256.slice(0, 16)}…`)),
         h("td", {}, formatDate(file.uploaded_at))));
+
     const listing = files.length
       ? table(["File", "Type", "Approval reference", "Approved by", "Size", "SHA-256", "Registered"], rows)
       : h("p", { class: "muted" }, "No knowledge files have been registered yet.");
@@ -631,6 +751,7 @@
         const replacement = modified.value.trim();
         if (decision === "modify" && replacement.length < 5) return showFeedback(feedback, "error", "Modify requires a replacement recommendation.");
         if (a.status === "partial_review_ready" && !acknowledge.checked) return showFeedback(feedback, "error", "Confirm that you have read the unresolved issues and limitations.");
+
         submit.disabled = true;
         try {
           await api(`/assessments/${encodeURIComponent(a.assessment_id)}/decision`, {
@@ -657,6 +778,7 @@
         : null,
       feedback,
       h("div", {}, submit));
+
     return form;
   }
 
@@ -708,6 +830,7 @@
         reportError = error;
       }
     }
+
     let events = [];
     try {
       events = (await api(`/assessments/${encodeURIComponent(id)}/audit`)).events;

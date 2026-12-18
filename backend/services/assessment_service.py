@@ -69,7 +69,12 @@ class AssessmentService:
 
     # ---- intake ------------------------------------------------------------------------------
 
-    def submit(self, files: list[ValidatedFile], reviewer_id: str) -> AssessmentRecord:
+    def submit(
+        self,
+        files: list[ValidatedFile],
+        reviewer_id: str,
+        application_fields: dict[str, str] | None = None,
+    ) -> AssessmentRecord:
         assessment_id = _new_id("asm")
         now = utcnow()
         stored: list[DocumentRef] = []
@@ -100,6 +105,7 @@ class AssessmentService:
                 assessment_id=assessment_id,
                 status=AssessmentStatus.UPLOADED,
                 data_origin=self._settings.data_origin,
+                application_fields=application_fields or {},
                 created_at=now,
                 updated_at=now,
                 documents=stored,
@@ -196,6 +202,7 @@ class AssessmentService:
             correlation_id=_new_id("corr"),
             data_origin=record.data_origin,
             documents=record.documents,
+            application_fields=record.application_fields,
             timeout_seconds=self._settings.agent_timeout_seconds,
         )
         try:
